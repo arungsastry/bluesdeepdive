@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Invisible Lineages and Lost Sounds — A Listening Room</title>
+<!--
+  HOW TO RUN LOCALLY
+  ------------------
+  Double-click to open, OR serve it (recommended for embeds):
+      python3 -m http.server 8000   ->   http://localhost:8000/listening-room-spotify.html
+  Each record is a Spotify player sitting with its passage, so even if scroll-autoplay
+  is blocked (always the case on phones), you can tap any track. FULL-LENGTH playback
+  needs you logged into Spotify in this browser; otherwise you get a 30-second preview.
+-->
+<style>
+  :root{
+    --ink:#ece2cf; --ink-soft:#b6a98c; --ink-faint:#7c715a;
+    --black:#0b0907; --sienna:#c2622b; --sienna-deep:#7d3a18; --brass:#d9a24a;
+    --line:rgba(217,162,74,.18); --maxw:38rem;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--black);color:var(--ink);
+    font-family:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Times New Roman",serif;
+    font-size:1.18rem;line-height:1.78;-webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;}
+  body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
+    background:
+      radial-gradient(120% 80% at 50% 8%, rgba(217,162,74,.10), transparent 55%),
+      radial-gradient(100% 100% at 50% 120%, rgba(125,58,24,.16), transparent 60%),
+      radial-gradient(140% 120% at 50% 50%, transparent 60%, rgba(0,0,0,.55));}
+  .grain{position:fixed;inset:-50%;z-index:1;pointer-events:none;opacity:.05;will-change:transform;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    animation:grain 7s steps(6) infinite;}
+  @keyframes grain{0%{transform:translate(0,0)}20%{transform:translate(-4%,3%)}40%{transform:translate(3%,-2%)}60%{transform:translate(-2%,4%)}80%{transform:translate(4%,2%)}100%{transform:translate(0,0)}}
+
+  #progress{position:fixed;top:0;left:0;height:2px;width:0;z-index:40;
+    background:linear-gradient(90deg,var(--sienna-deep),var(--brass));}
+
+  /* GATE */
+  #gate{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;text-align:center;padding:2rem;
+    background:radial-gradient(80% 70% at 50% 40%, #1a130b, var(--black) 80%);
+    transition:opacity 1.1s ease;}
+  #gate .eyebrow{font-size:.74rem;letter-spacing:.42em;text-transform:uppercase;
+    color:var(--brass);margin-bottom:1.6rem;font-family:Georgia,serif;}
+  #gate h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.08;margin:0 0 1rem;
+    font-weight:500;max-width:18ch;color:var(--ink);}
+  #gate h1 em{font-style:italic;color:var(--sienna)}
+  #gate .dek{color:var(--ink-soft);max-width:46ch;font-size:1.05rem;line-height:1.6;
+    margin:0 auto 2.6rem;font-style:italic;}
+  .play-btn{appearance:none;border:1px solid var(--line);background:rgba(217,162,74,.06);
+    color:var(--ink);cursor:pointer;border-radius:999px;padding:.85rem 1.6rem .85rem 1.4rem;
+    display:inline-flex;align-items:center;gap:.7rem;font-family:Georgia,serif;font-size:.95rem;
+    letter-spacing:.04em;transition:background .3s,border-color .3s,transform .15s,opacity .3s;}
+  .play-btn:hover:not(:disabled){background:rgba(217,162,74,.14);border-color:var(--brass)}
+  .play-btn:active:not(:disabled){transform:scale(.98)}
+  .play-btn:disabled{opacity:.4;cursor:progress}
+  .play-btn .disc{width:1.35rem;height:1.35rem;border-radius:50%;
+    background:radial-gradient(circle at 50% 50%, var(--brass) 0 14%, #000 15% 22%, var(--sienna-deep) 23% 100%);
+    box-shadow:0 0 0 1px rgba(0,0,0,.6) inset;flex:0 0 auto}
+  #gate .hint{margin-top:1.7rem;color:var(--ink-faint);font-size:.82rem;font-family:Georgia,serif;min-height:1.2em;max-width:40ch}
+
+  /* ESSAY */
+  main{position:relative;z-index:2;max-width:var(--maxw);margin:0 auto;padding:18vh 1.5rem 24vh;}
+  .lede{font-size:.74rem;letter-spacing:.4em;text-transform:uppercase;color:var(--brass);
+    font-family:Georgia,serif;margin:0 0 4.5rem;text-align:center}
+
+  /* movement divider */
+  .movement{display:flex;align-items:center;gap:1.1rem;margin:1vh 0 8vh;color:var(--brass);
+    font-family:Georgia,serif;font-size:.78rem;letter-spacing:.34em;text-transform:uppercase;white-space:nowrap;}
+  .movement::before,.movement::after{content:"";flex:1;height:1px;background:var(--line);}
+
+  section{margin:0 0 13vh;transition:opacity .9s ease-in-out,filter .9s ease-in-out;opacity:.34;filter:saturate(.6);}
+  section.active{opacity:1;filter:none}
+  .cue{display:flex;align-items:baseline;gap:.6rem;margin:0 0 1.9rem;font-family:Georgia,serif;}
+  .cue .tag{font-size:.66rem;letter-spacing:.3em;text-transform:uppercase;color:var(--sienna);white-space:nowrap}
+  .cue .ttl{font-size:.84rem;color:var(--ink-soft);font-style:italic}
+  .cue::before{content:"";height:1px;flex:0 0 2.2rem;background:var(--line);align-self:center;margin-right:.2rem}
+  section p{margin:0 0 1.45rem}
+  section p:last-of-type{margin-bottom:0}
+  #open p:first-of-type::first-letter{float:left;font-size:4.6rem;line-height:.82;
+    padding:.3rem .55rem 0 0;color:var(--sienna);font-weight:600;}
+
+  .player{margin-top:2rem;border:1px solid var(--line);border-radius:14px;overflow:hidden;
+    background:rgba(0,0,0,.25);box-shadow:0 14px 40px -20px #000;}
+  .player iframe{display:block;border:0}
+
+  /* conclusion — always full brightness */
+  .conclusion{max-width:var(--maxw);margin:0 auto 13vh;}
+  .conclusion p{margin:0 0 1.45rem}
+  .conclusion p:first-of-type{font-size:1.28rem;color:var(--ink)}
+
+  .signoff{text-align:center;color:var(--ink-soft);font-style:italic;margin-top:5vh;
+    font-size:1.05rem;opacity:1 !important}
+  .signoff .name{display:block;margin-top:1.4rem;font-style:normal;letter-spacing:.3em;
+    font-size:.8rem;color:var(--brass);font-family:Georgia,serif;text-transform:uppercase}
+
+  a:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offset:3px}
+  @media (max-width:560px){ body{font-size:1.08rem} .movement{font-size:.68rem;letter-spacing:.24em} }
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto}.grain{animation:none}
+    section{opacity:1;filter:none;transition:none}
+  }
+</style>
+</head>
+<body>
+  <div class="grain" aria-hidden="true"></div>
+  <div id="progress" aria-hidden="true"></div>
+
+  <div id="gate">
+    <div class="eyebrow">Riff &amp; Seam &middot; a listening room</div>
+    <h1>Invisible Lineages<br>and <em>Lost Sounds</em></h1>
+    <p class="dek">A short read with a soundtrack, for anyone who's got the Monday blues. Headphones on, lights low &mdash; every passage comes with the record that goes underneath it.</p>
+    <button class="play-btn" id="enter" disabled>
+      <span class="disc" aria-hidden="true"></span>
+      <span id="enter-label">Warming up the room&hellip;</span>
+    </button>
+    <p class="hint" id="gate-hint">Cueing the first record.</p>
+  </div>
+
+  <main>
+    <p class="lede">A Monday-blues listening room, in two movements</p>
+
+    <section id="open" data-track="0v6tG0HoAHiluZAeany7oU">
+      <div class="cue"><span class="tag">Now playing</span><span class="ttl">Albert King &mdash; Call It Stormy Monday</span></div>
+      <p>It's Monday. If your week starts the way mine does &mdash; slow, a little heavy, the weekend still in your eyes &mdash; this one's for you. I have a small ritual for it: I put on the blues. Not to sink lower, but because the blues worked something out a long time ago. Feeling low and making something lovely out of it turn out to be the same move. So before you read another word, press play and let Albert King set the weather.</p>
+      <div class="player"><div id="embed-0"></div></div>
+    </section>
+
+    <div class="movement">Invisible Lineages</div>
+
+    <section id="m1" data-track="3JggrSor1wtd74bvF2fsmz">
+      <div class="cue"><span class="tag">Now playing</span><span class="ttl">Otis Rush &mdash; Double Trouble (1958)</span></div>
+      <p>Here's the first thing I keep coming back to. Almost everything you love in music came from someone you've never heard of.</p>
+      <p>In 1958, a young left-handed guitarist named Otis Rush recorded a song called Double Trouble. He played the guitar upside down &mdash; strings flipped, every note bending the wrong way. You've probably never heard his name. But you've heard what he started. A teenager in Texas named Stevie Ray Vaughan loved this song so much that he named his whole band after it: Double Trouble. Most of that band's fans never went back to find the man on the marquee. That's how influence moves in music. It travels underground and comes up in someone else's spotlight.</p>
+      <div class="player"><div id="embed-1"></div></div>
+    </section>
+
+    <section id="m2" data-track="71auWR3IZdhDv3M8RZsqIF">
+      <div class="cue"><span class="tag">Now playing</span><span class="ttl">Albert King &mdash; As the Years Go Passing By</span></div>
+      <p>Albert King played the same way &mdash; a guitar flipped over, the bends falling down with gravity instead of climbing up against it. It gave him a sound nobody could quite copy, because everyone else was holding the thing the "right" way. Years later, a guitarist named Duane Allman borrowed one of King's licks and built the opening of a very famous song on it. Hold that thought &mdash; it comes back in a minute. The point is simple: every player you love is standing on someone you don't know. The credit pools at the top, where the light is. The source stays in the dark.</p>
+      <div class="player"><div id="embed-2"></div></div>
+    </section>
+
+    <div class="movement">Lost Sounds</div>
+
+    <section id="m3" data-track="2kkvB3RNRzwjFdGhaUA0tz">
+      <div class="cue"><span class="tag">Now playing</span><span class="ttl">Derek &amp; the Dominos &mdash; Layla</span></div>
+      <p>Here's the second thing. Some sounds can't be played again, because the person who made them is gone.</p>
+      <p>In 1970, Eric Clapton spent ten days in a Miami studio and walked out with Layla. Duane Allman played on most of it. In his autobiography, Clapton calls Duane the musical brother he never had. Listen for two things. The opening riff is that Albert King lick from a minute ago, carried in Duane's pocket until he knew exactly where it belonged. And the long piano ending, where his slide guitar sounds almost like a voice. (Even that piano part has a hidden author &mdash; Rita Coolidge has said for fifty years that she wrote it and was never credited. The same pattern, again.)</p>
+      <div class="player"><div id="embed-3"></div></div>
+    </section>
+
+    <section id="m4" data-track="6iX1QW1gGIVNEItnqyvFfH">
+      <div class="cue"><span class="tag">Now playing</span><span class="ttl">The Allman Brothers Band &mdash; Blue Sky</span></div>
+      <p>And then there's Blue Sky. Duane and Dickey Betts trading lines, easy and unhurried, two guitars that sound like one mind. A year after he recorded it, Duane died on a motorcycle. He was twenty-four. You can learn every note of those solos &mdash; the tabs are all online &mdash; and still never get the sound back, because the sound was never really in the notes. It was in him. That's what I mean by a lost sound. Not a song we lost. A particular touch that lived in one person and left when they did.</p>
+      <div class="player"><div id="embed-4"></div></div>
+    </section>
+
+    <div class="movement">Why I built this</div>
+
+    <div class="conclusion">
+      <p>So why build this &mdash; a page that plays the music while you read?</p>
+      <p>Because some things don't land as words alone. Read about Otis Rush and you nod. Hear Double Trouble turn into Stevie Ray Vaughan and you feel a whole century move under your feet. The two ideas &mdash; that everything is borrowed from someone, and that some things can't be copied &mdash; only really arrive when you can hear them.</p>
+      <p>And honestly, I wanted to try something. Most writing online is words on a white page. I wanted to see if an essay could be an experience instead &mdash; reading and listening, designed to work together, on purpose. Anyone can drop five songs in a list. The work is in the order, the framing, the small choice to let the music follow you down the page instead of sitting in a pile of links at the bottom. That's a taste thing. It's also a product thing. Both are worth keeping sharp.</p>
+      <p>That's the whole idea behind Riff and Seam, really. The craft that never shows up in the numbers. The invisible lineage. The lost sound. The thing that can't be optimized into existence.</p>
+      <p>And if it pulled you out of the Monday blues for ten minutes &mdash; even better.</p>
+    </div>
+
+    <section id="m5" data-track="3IXfelfYGAlNhpj2PAOIb7">
+      <div class="cue"><span class="tag">Bonus track</span><span class="ttl">Peter Frampton &mdash; Georgia on My Mind</span></div>
+      <p>One last record, and the truth about where this came from. The whole thing started on an ordinary evening when Peter Frampton's instrumental version of Georgia on My Mind came on. He doesn't sing it &mdash; he said there were already too many great versions, so he let the guitar do the talking. A man stepping out of the way of a song. Somewhere in that, the whole post clicked into place. So here it is. The one that started it.</p>
+      <div class="player"><div id="embed-5"></div></div>
+      <p class="signoff">Go listen to all of it tonight, in order. Happy Monday.
+        <span class="name">Arun</span></p>
+    </section>
+  </main>
+
+<script>
+(function(){
+  "use strict";
+  var sections=Array.prototype.slice.call(document.querySelectorAll('main section[data-track]'));
+  var controllers=[]; var apiReady=false; var unlocked=false; var active=null;
+
+  var gate=document.getElementById('gate');
+  var enterBtn=document.getElementById('enter');
+  var enterLabel=document.getElementById('enter-label');
+  var gateHint=document.getElementById('gate-hint');
+  var progress=document.getElementById('progress');
+
+  window.onSpotifyIframeApiReady=function(IFrameAPI){
+    apiReady=true;
+    sections.forEach(function(s,i){
+      var el=document.getElementById('embed-'+i);
+      if(!el) return;
+      IFrameAPI.createController(el,{uri:'spotify:track:'+s.dataset.track,width:'100%',height:152},function(ctrl){
+        controllers[i]=ctrl;
+        ctrl.addListener('playback_update',function(e){
+          if(e && e.data && e.data.isPaused===false) pauseOthers(i);
+        });
+      });
+    });
+    enableEnter(false);
+  };
+
+  setTimeout(function(){
+    if(apiReady) return;
+    sections.forEach(function(s,i){
+      var el=document.getElementById('embed-'+i);
+      if(el && !el.querySelector('iframe')){
+        var f=document.createElement('iframe');
+        f.src='https://open.spotify.com/embed/track/'+s.dataset.track+'?utm_source=generator';
+        f.width='100%'; f.height='152'; f.setAttribute('frameborder','0'); f.loading='lazy';
+        f.allow='autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture';
+        el.appendChild(f);
+      }
+    });
+    enableEnter(true);
+  }, 5000);
+
+  function enableEnter(isFallback){
+    enterBtn.disabled=false;
+    enterLabel.textContent='Enter the listening room';
+    gateHint.textContent=isFallback
+      ? 'Tap any record to play. Best on a laptop with headphones; full tracks need you logged into Spotify.'
+      : 'Best on a laptop with headphones. On a phone, tap each record. Full tracks need you logged into Spotify \u2014 otherwise a 30-second preview.';
+  }
+
+  enterBtn.addEventListener('click', function(){
+    unlocked=true;
+    gate.style.opacity='0';
+    setTimeout(function(){ gate.style.display='none'; }, 1100);
+    highlight(sections[0]);
+    commitAudio(0);
+  });
+
+  var switchTimer=null, pending=-1, playingIndex=-1;
+  var SETTLE_MS=560;
+
+  function tryPlay(i){ if(controllers[i]){ try{ controllers[i].play(); }catch(e){} } }
+  function pauseOthers(i){
+    controllers.forEach(function(c,j){ if(c && j!==i){ try{ c.pause(); }catch(e){} } });
+  }
+  function highlight(section){
+    if(section===active) return;
+    if(active) active.classList.remove('active');
+    active=section;
+    section.classList.add('active');
+  }
+  function commitAudio(i){
+    if(i===playingIndex) return;
+    playingIndex=i;
+    pauseOthers(i);
+    tryPlay(i);
+  }
+  function requestActive(section){
+    highlight(section);
+    if(!unlocked) return;
+    pending=sections.indexOf(section);
+    clearTimeout(switchTimer);
+    switchTimer=setTimeout(function(){ commitAudio(pending); }, SETTLE_MS);
+  }
+
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){ if(en.isIntersecting) requestActive(en.target); });
+  },{ rootMargin:'-45% 0px -45% 0px', threshold:0 });
+  sections.forEach(function(s){ io.observe(s); });
+
+  var ticking=false;
+  window.addEventListener('scroll', function(){
+    if(ticking) return; ticking=true;
+    requestAnimationFrame(function(){
+      var h=document.documentElement;
+      progress.style.width=(h.scrollTop/(h.scrollHeight-h.clientHeight||1)*100)+'%';
+      ticking=false;
+    });
+  }, {passive:true});
+})();
+</script>
+<script src="https://open.spotify.com/embed/iframe-api/v1" async></script>
+</body>
+</html>
